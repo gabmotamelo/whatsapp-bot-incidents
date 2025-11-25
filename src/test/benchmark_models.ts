@@ -3,8 +3,6 @@ import path from "path"
 import axios from "axios"
 import OpenAI from "openai"
 import { classifyNeighborhoodMessage as llamaLocal } from "../ai/classifyNeighborhood"
-import Together from "together-ai"
-const together = new Together({ apiKey: "d5ba67b3f7f60acb3529ff985e17856da348bdc60719b188467fac0ff3475cef" })
 
 // 🧠 Tipos
 interface Sample {
@@ -33,7 +31,6 @@ const resultsPath = path.resolve("./src/test/benchmark_results.json")
 const dataset: Sample[] = JSON.parse(fs.readFileSync(datasetPath, "utf-8"))
 
 // ⚙️ Inicializa APIs externas
-const openai = new OpenAI({ apiKey: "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" })
 
 // 🔧 Modelos para testar
 const MODELS: ModelConfig[] = [
