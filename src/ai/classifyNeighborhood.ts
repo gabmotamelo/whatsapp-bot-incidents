@@ -18,44 +18,118 @@ function cleanText(text: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
 const together = new Together({
   apiKey: CONFIG.TOGETHER_API_KEY,
 });
 
-export async function classifyNeighborhoodMessage(text: string): Promise<Category | null> {
+// 🔹 palavras que indicam que POSSIVELMENTE existe incidente
+const INCIDENT_KEYWORDS = [
+  // roubo / furto / sequestro
+  "roubo", "roubaram", "roubaram", "assalto", "assaltaram",
+  "furt", "ladrao", "ladrão", "bandido", "arma", "armado",
+  "sequestro", "sequestraram", "sequestrado", "carro foi levado",
+  "levaram meu carro", "levaram o carro", "invadiram minha casa",
+  "invasao", "invasão", "arrombaram", "arrombamento",
+
+  // acidente de trânsito
+  "acidente", "batida", "bateram o carro", "colisao", "colisão",
+  "capotou", "capotamento", "atropelamento", "atropelaram", "engavetamento",
+
+  // energia
+  "apagao", "apagão", "sem luz", "sem energia",
+  "queda de energia", "luz caiu", "energia acabou",
+
+  // água
+  "sem agua", "sem água", "falta agua", "falta de agua",
+  "vazamento de agua", "cano estourado",
+
+  // árvore
+  "arvore caiu", "árvore caiu", "galho caiu", "arvore no meio da rua",
+];
+
+// ✅ se não tiver nenhuma palavra minimamente ligada a incidente → NENHUM
+function hasIncidentKeyword(cleaned: string): boolean {
+  return INCIDENT_KEYWORDS.some((kw) => cleaned.includes(kw));
+}
+
+export async function classifyNeighborhoodMessage(
+  text: string
+): Promise<Category | null> {
   const cleaned = cleanText(text);
 
-  if (cleaned.includes("roubo") || cleaned.includes("assalto") || cleaned.includes("furt")) {
+  // se não tem nenhuma palavra de risco, não faz sentido forçar categoria
+  if (!hasIncidentKeyword(cleaned)) {
+    return "NENHUM";
+  }
+
+  // regra rápida pra roubo/furto (mantida)
+  if (
+    cleaned.includes("roubo") ||
+    cleaned.includes("assalto") ||
+    cleaned.includes("furt")
+  ) {
     return "ROUBO_FURTO";
   }
 
   const prompt = `
-Você é um classificador automático de mensagens de bairro. 
-Sua única função é devolver uma resposta JSON com o campo "category" 
+Você é um classificador automático de mensagens de bairro.
+Sua única função é devolver uma resposta JSON com o campo "category"
 representando o tipo de incidente da mensagem abaixo.
 
-Mensagens e categorias possíveis:
-- ROUBO_FURTO → roubo, assalto, furto, invasão, arrombamento, suspeito, ladrão, bandido
-- ACIDENTE_TRANSITO → colisão, batida, capotamento, atropelamento, engavetamento, trânsito parado
-- FALTA_ENERGIA → queda de energia, apagão, poste, curto, transformador, sem luz
-- FALTA_AGUA → vazamento, cano estourado, sem água, hidrômetro, abastecimento interrompido
-- QUEDA_ARVORE → árvore ou galho caído, desabamento, ventania, muro desabou
-- SEQUESTRO → sequestro, tentativa de sequestro, pessoa levada
+Categorias possíveis:
+- ROUBO_FURTO → roubo, assalto, furto, invasão, arrombamento, ladrão, bandido, sequestro relâmpago ligado a roubo de bens
+- ACIDENTE_TRANSITO → colisão, batida, capotamento, atropelamento, engavetamento, trânsito parado por acidente
+- FALTA_ENERGIA → queda de energia, apagão, poste caído, curto em transformador, bairro sem luz
+- FALTA_AGUA → vazamento grande, cano estourado, região sem água, abastecimento interrompido
+- QUEDA_ARVORE → árvore ou galho caído na rua, sobre carro, sobre fiação, risco estrutural
+- SEQUESTRO → sequestro ou tentativa de sequestro de pessoa (não apenas roubo de objeto)
+- NENHUM → qualquer outra coisa que não se encaixe claramente nas categorias acima
 
-⚠️ Saída obrigatória:
-Responda **somente** com um JSON válido e nada mais.
-Formato: {"category": "NOME_DA_CATEGORIA"}
+⚠️ Regras IMPORTANTES:
+1. SE HOUVER QUALQUER DÚVIDA, responda SEMPRE {"category": "NENHUM"}.
+2. NÃO tente "adivinhar". Só marque incidente se a mensagem falar CLARAMENTE de roubo, acidente, falta de energia, falta de água, queda de árvore ou sequestro.
+3. Mensagens neutras, barulhos genéricos, cheiro estranho, reclamações vagas, problemas de garagem, cachorro, wi-fi, etc. DEVEM ser classificadas como {"category": "NENHUM"}.
 
-Se não se encaixar claramente em nenhuma categoria, responda:
-{"category": "NENHUM"}
+Exemplos que DEVEM ser NENHUM:
+- "ta um cheiro forte de queimado vindo da rua, alguem mais sentiu?"
+→ {"category": "NENHUM"}
 
-Exemplo 1:
-Mensagem: "fui roubado perto de casa"
+- "to ouvindo um barulho estranho no telhado, sera que e gato de novo?"
+→ {"category": "NENHUM"}
+
+- "tem alguem com carro parado na frente da minha garagem, nao consigo sair"
+→ {"category": "NENHUM"}
+
+- "to ouvindo fogos e gritaria, alguma festa?"
+→ {"category": "NENHUM"}
+
+- "cachorro latindo a noite inteira, nao consigo dormir"
+→ {"category": "NENHUM"}
+
+Exemplos de cada categoria:
+
+- "fui roubado perto de casa, levaram meu celular"
 → {"category": "ROUBO_FURTO"}
 
-Exemplo 2:
-Mensagem: "acabou a energia na rua principal"
+- "acabou a energia na rua principal, ta tudo no escuro aqui"
 → {"category": "FALTA_ENERGIA"}
+
+- "um carro bateu numa moto aqui na esquina, o motociclista ta caido"
+→ {"category": "ACIDENTE_TRANSITO"}
+
+- "a rua toda esta sem agua desde cedo, nao sai nada da torneira"
+→ {"category": "FALTA_AGUA"}
+
+- "uma arvore caiu em cima de um carro aqui na rua da escola"
+→ {"category": "QUEDA_ARVORE"}
+
+- "tentaram sequestrar uma menina na saida da escola, colocaram ela num carro"
+→ {"category": "SEQUESTRO"}
+
+⚠️ Saída obrigatória:
+Responda SOMENTE com um JSON válido e nada mais.
+Formato exato: {"category": "NOME_DA_CATEGORIA"}
 
 Mensagem a classificar: "${cleaned}"
 `;
@@ -72,7 +146,8 @@ Mensagem a classificar: "${cleaned}"
     console.log("💬 Resposta bruta:", raw);
 
     const match = raw.match(/"category"\s*:\s*"([^"]+)"/i);
-    const category = match?.[1]?.toUpperCase()?.replace(/\s+/g, "_") ?? "NENHUM";
+    const category =
+      match?.[1]?.toUpperCase()?.replace(/\s+/g, "_") ?? "NENHUM";
 
     const valid: Category[] = [
       "ROUBO_FURTO",
@@ -81,7 +156,7 @@ Mensagem a classificar: "${cleaned}"
       "FALTA_AGUA",
       "QUEDA_ARVORE",
       "SEQUESTRO",
-      "ACIDENTE_TRANSITO"
+      "NENHUM",
     ];
 
     if (!valid.includes(category as Category)) {
@@ -95,4 +170,3 @@ Mensagem a classificar: "${cleaned}"
     return null;
   }
 }
-

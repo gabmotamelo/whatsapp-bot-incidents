@@ -247,7 +247,7 @@ grafana.get("/messages/series", async (req, res) => {
   }
 });
 
-// Tabela: últimas mensagens (útil para inspeção)
+// Tabela: últimas mensagens (útil para inspeção mínima, sem texto)
 grafana.get("/messages/latest", async (req, res) => {
   try {
     const groupId = String(req.query.groupId || "");
@@ -255,21 +255,20 @@ grafana.get("/messages/latest", async (req, res) => {
     const q: any = {};
     if (groupId) q.groupId = groupId;
 
-    const docs = await MessageModel.find(q).sort({ date: -1 }).limit(limit).lean();
+    const docs = await MessageModel.find(q)
+      .sort({ date: -1 })
+      .limit(limit)
+      .lean();
 
     res.json({
       columns: [
         { text: "date", type: "time" },
         { text: "category", type: "string" },
-        { text: "sender", type: "string" },
-        { text: "text", type: "string" },
         { text: "groupId", type: "string" },
       ],
       rows: docs.map((d) => [
         new Date(d.date).getTime(),
         d.category,
-        d.sender,
-        d.text,
         d.groupId,
       ]),
       type: "table",
@@ -278,3 +277,4 @@ grafana.get("/messages/latest", async (req, res) => {
     res.status(500).json({ error: e?.message || "messages/latest failed" });
   }
 });
+

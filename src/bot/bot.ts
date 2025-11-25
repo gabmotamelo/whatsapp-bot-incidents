@@ -125,23 +125,23 @@ async function start() {
         await MessageModel.create({
           messageId,
           groupId: from,
-          sender,
-          text,
-          category,
+          sender,      
+          text,        
+          category,          
           timestamp,
           date,
           source: "whatsapp",
-        })
+        });
 
-        logger.info("✅ Mensagem salva no MongoDB com sucesso.")
+        logger.info("✅ Metadata da mensagem salva no MongoDB (sem texto).")
 
         await IncidentAggregator.instance().ingest({
           groupId: from,
           messageId,
           sender,
           text,
-          timestamp,                 // em segundos
-          category: category ?? null // pode ser null; o agregador trata como "NENHUM"
+          timestamp,                 
+          category: category ?? null
         })
 
       } catch (err: any) {
