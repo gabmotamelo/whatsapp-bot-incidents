@@ -1,10 +1,10 @@
 import { IncidentModel } from "../database/incidentModel";
 import { countHintsByCategory } from "../ai/hints";
 
-const WINDOW_MS = 3 * 60 * 1000;         
+const WINDOW_MS = 1 * 60 * 1000;         
 const MAX_BUFFER = 200;                  
-const MIN_UNIQUE_SENDERS = 3;            
-const MIN_MESSAGES = 6;                  
+const MIN_UNIQUE_SENDERS = 1;            
+const MIN_MESSAGES = 3;                  
 const MIN_VOTES_WINNER = 3;              
 const MARGIN_VOTES = 2;                  
 const HINTS_THRESHOLD = 2;               

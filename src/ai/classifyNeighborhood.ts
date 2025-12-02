@@ -1,5 +1,6 @@
 import { CONFIG } from "../config/config";
 import Together from "together-ai";
+import { logger } from "../utils/logger";
 
 export type Category =
   | "ROUBO_FURTO"
@@ -142,8 +143,8 @@ Mensagem a classificar: "${cleaned}"
       max_tokens: 32,
     });
 
-    const raw = response.choices?.[0]?.message?.content ?? "";
-    console.log("💬 Resposta bruta:", raw);
+    const raw = response.choices[0]?.message?.content ?? "";
+    console.log("Resposta bruta:", response.choices);
 
     const match = raw.match(/"category"\s*:\s*"([^"]+)"/i);
     const category =
